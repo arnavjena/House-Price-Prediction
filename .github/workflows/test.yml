@@ -23,6 +23,9 @@ jobs:
           docker build -t house-prices .
           docker run -d --name house -p 127.0.0.1:5000:5000 house-prices
           trap 'docker logs house && docker rm -f house' EXIT
-          curl --fail --retry 8 --retry-connrefused --retry-delay 2 --max-time 15 \
+          # Docker can accept a connection before the server finishes fitting the model.
+          curl --silent --show-error --fail --retry 15 --retry-all-errors --retry-delay 2 \
+            --max-time 15 --output "$RUNNER_TEMP/prediction.json" \
             -H 'Content-Type: application/json' --data @example.json \
-            http://127.0.0.1:5000/predict | python -c 'import json,sys; assert json.load(sys.stdin)["predicted_price"] > 0'
+            http://127.0.0.1:5000/predict
+          python -c 'import json, sys; assert json.load(sys.stdin)["predicted_price"] > 0' < "$RUNNER_TEMP/prediction.json"

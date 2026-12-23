@@ -1,17 +1,8 @@
-FROM python:3.8-slim
-
-# Set the working directory
+FROM python:3.12-slim
 WORKDIR /app
-
-# Copy the requirements file and install dependencies
-COPY requirements.txt requirements.txt
-RUN pip install --upgrade pip && pip install -r requirements.txt
-
-# Copy the rest of the application code
-COPY . .
-
-# Expose port 5000 for the Flask app
+COPY requirements.txt .
+RUN python -m pip install --no-cache-dir -r requirements.txt
+COPY train.py app.py Housing_Dataset.csv ./
+USER 10001:10001
 EXPOSE 5000
-
-# Run the application
-CMD ["python", "app.py"]
+CMD ["waitress-serve", "--listen=0.0.0.0:5000", "app:app"]

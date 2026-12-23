@@ -1,0 +1,31 @@
+name: House price checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest -v
+      - name: Try one prediction in Docker
+        run: |
+          docker build -t house-prices .
+          docker run -d --name house -p 127.0.0.1:5000:5000 house-prices
+          trap 'docker logs house && docker rm -f house' EXIT
+          # Docker can accept a connection before the server finishes fitting the model.
+          curl --silent --show-error --fail --retry 15 --retry-all-errors --retry-delay 2 \
+            --max-time 15 --output "$RUNNER_TEMP/prediction.json" \
+            -H 'Content-Type: application/json' --data @example.json \
+            http://127.0.0.1:5000/predict
+          python -c 'import json, sys; assert json.load(sys.stdin)["predicted_price"] > 0' < "$RUNNER_TEMP/prediction.json"
